@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Romance of the Rose — Black Baccara</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#0a0a0a;color:#e0e0e0;
+  font-family:'Consolas','Monaco','Courier New',monospace;
+  overflow:hidden;height:100vh
+}
+.container{display:flex;width:100vw;height:100vh}
+
+/* ═════ 左侧：代码编辑器 ═════ */
+.editor-panel{
+  width:42%;min-width:360px;background:#0d1117;
+  border-right:1px solid #21262d;display:flex;flex-direction:column
+}
+.editor-header{
+  display:flex;align-items:center;padding:10px 16px;
+  background:#161b22;border-bottom:1px solid #21262d;gap:8px
+}
+.dot{width:12px;height:12px;border-radius:50%}
+.d-r{background:#ff5f56}.d-y{background:#ffbd2e}.d-g{background:#27c93f}
+.fname{margin-left:12px;font-size:13px;color:#8b949e}
+.tabs{display:flex;padding:0 8px;background:#0d1117;border-bottom:1px solid #21262d;gap:4px}
+.tab{padding:7px 16px;font-size:12px;color:#8b949e;border-bottom:2px solid transparent}
+.tab.on{color:#e6edf3;border-bottom-color:#cc2233;background:rgba(204,34,51,.08)}
+.code-area{flex:1;overflow:auto;padding:18px;line-height:1.68;font-size:12.5px}
+.code-area::-webkit-scrollbar{width:6px}.code-area::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px}
+.ln-col{color:#484f58;text-align:right;padding-right:14px;user-select:none;border-right:1px solid #21262d;display:inline-block;width:36px;margin-right:10px}
+.kw{color:#f06070}.sel{color:#a0d2eb}.prop{color:#d4a5e8}.val{color:#a0e8af}.str{color:#ffcda8}
+.cmt{color:#484f58;font-style:italic}.fn{color:#90c8ff}.num{color:#ffcda8}.tag{color:#a0e8af}.attr{color:#90c8ff}
+
+/* ═════ 右侧：WebGL ═════ */
+.render-panel{
+  flex:1;position:relative;background:#000;
+  display:flex;align-items:center;justify-content:center
+}
+#glCanvas{width:100%;height:100%;display:block}
+.ui-tl{position:absolute;top:14px;left:20px;font-size:10px;color:rgba(200,50,60,.28);letter-spacing:3px;text-transform:uppercase;z-index:5}
+.ui-tr{position:absolute;top:14px;right:20px;font-size:11px;color:rgba(220,80,90,.45);font-family:monospace;z-index:5}
+.ui-bm{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:5}
+.btn{
+  background:rgba(15,17,22,.8);backdrop-filter:blur(12px);
+  border:1px solid rgba(200,50,60,.10);border-radius:22px;
+  padding:8px 24px;font-size:11.5px;color:rgba(240,180,185,.42);
+  cursor:pointer;transition:.3s
+}
+.btn:hover{background:rgba(25,28,38,.9);color:rgba(255,200,205,.78)}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="editor-panel">
+    <div class="editor-header"><div class="dot d-r"></div><div class="dot d-y"></div><div class="dot d-g"></div><span class="fname">black-baccara.html</span></div>
+    <div class="tabs"><div class="tab on">index.html</div><div class="tab">rose.js</div></div>
+    <div class="code-area" id="codeArea"></div>
+  </div>
+  <div class="render-panel">
+    <canvas id="glCanvas"></canvas>
+    <div class="ui-tl">BLACK BACCARA · SINGLE BLOOM</div>
+    <div class="ui-tr" id="fpsEl">-- FPS</div>
+    <div class="ui-bm"><div class="btn" id="fsBtn">⛶ 全屏观看</div></div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// ============================================================
+//  左侧代码
+// ============================================================
+const CODE = [
+`<span class="cmt">&lt;!-- ═══ Black Baccara · 单朵玫瑰 ═══ --&gt;</span>
+
+<span class="tag">&lt;script</span> <span class="attr">type</span>=<span class="str">"module"</span><span class="tag">&gt;</span>
+  <span class="kw">import</span> * <span class="kw">as</span> THREE <span class="kw">from</span> <span class="str">'three'</span>;
+
+  scene.background = <span class="kw">new</span> THREE.<span class="fn">Color</span>(<span class="num">0x050508</span>);
+  camera.position.<span class="prop">set</span>(<span class="num">0</span>, <span class="num">0</span>, <span class="num">30</span>);
+
+  <span class="cmt">// 单朵黑巴克玫瑰（7层花瓣）</span>
+  <span class="kw">const</span> rose = <span class="fn">makeBlackBaccaraRose</span>(<span class="num">2.4</span>);
+  scene.<span class="fn">add</span>(rose);
+
+  <span class="cmt">// 白色线框立方体包裹</span>
+  <span class="kw">const</span> cube = <span class="kw">new</span> THREE.<span class="fn">LineSegments</span>(
+    <span class="kw">new</span> THREE.<span class="fn">EdgesGeometry</span>(<span class="kw">new</span> THREE.<span class="fn">BoxGeometry</span>(<span class="num">20,20,20</span>)),
+    <span class="kw">new</span> THREE.<span class="fn">LineBasicMaterial</span>({ color:<span class="num">0xffffff</span> })
+  );
+  scene.<span class="fn">add</span>(cube);
+
+  <span class="cmt">// 同步旋转：单向持续</span>
+  rose.rotation.y += <span class="num">0.003</span>;
+  cube.rotation.y = rose.rotation.y;
+
+  <span class="cmt">// 粒子脉动：每个粒子独立相位跳动</span>
+  roseMat.uniforms.uTime.value = clock.<span class="prop">getElapsedTime</span>();
+<span class="tag">&lt;/script&gt;</span>`
+];
+const area=document.getElementById('codeArea');
+let html='<table style="width:100%;border-collapse:collapse;font-size:12.5px;">';
+for(let i=0;i<CODE.length;i++){
+  html+=`<tr><td style="color:#484f58;text-align:right;padding:0 12px 0 6px;width:42px;">${i+1}</td><td style="padding:0 4px;white-space:pre;color:#e6edf3;">${CODE[i]||' '}</td></tr>`;
+}
+area.innerHTML=html+'</table>';
+
+// ============================================================
+//  Three.js
+// ============================================================
+const canvas=document.getElementById('glCanvas');
+const fpsEl=document.getElementById('fpsEl');
+const panel=canvas.parentElement;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050508);
+
+const camera=new THREE.PerspectiveCamera(50,panel.clientWidth/panel.clientHeight,0.1,500);
+camera.position.set(0,0,30);
+
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+renderer.setSize(panel.clientWidth,panel.clientHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+const clock=new THREE.Clock();
+
+// ============================================================
+//  材质（含粒子脉动）
+// ============================================================
+const roseMat=new THREE.ShaderMaterial({
+  uniforms:{
+    uScale:{value:renderer.getPixelRatio()*200},
+    uTime:{value:0}
+  },
+  vertexShader:`
+    attribute vec3 color;
+    attribute float phase;
+    varying vec3 vColor;
+    uniform float uScale;
+    uniform float uTime;
+    void main(){
+      vColor=color;
+      vec4 mv=modelViewMatrix*vec4(position,1.);
+      // 每个粒子独立相位脉动：不断变大变小（跳动感）
+      float pulse = 0.5 + 0.95*abs(sin(uTime*3.0 + phase));
+      gl_PointSize = 0.26*uScale*pulse/(-mv.z);
+      gl_Position = projectionMatrix*mv;
+    }`,
+  fragmentShader:`
+    varying vec3 vColor;
+    void main(){
+      float d=length(gl_PointCoord-.5);
+      if(d>.5)discard;
+      float a=1.-smoothstep(.05,.5,d);a=a*a*a;
+      gl_FragColor=vec4(vColor,a*.74);
+    }`,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+});
+
+// ============================================================
+//  ★★★ 黑巴克（Black Baccara）单朵玫瑰 ★★★
+//  配色：深丝绒红，花心近乎黑红，外层亮深红
+//  7层花瓣，更饱满
+// ============================================================
+const BS=[5.2,4.0,3.0,2.2,1.6,1.05,0.5]; // 7层基础尺寸
+function makeBlackBaccaraRose(scale){
+  const N=56000;
+  const geo=new THREE.BufferGeometry();
+  const pos=new Float32Array(N*3);
+  const col=new Float32Array(N*3);
+  const phase=new Float32Array(N);
+
+  function petal(L,u,v){
+    const bs=BS[L]*scale;
+    const sh=1.3+L*0.15;
+    let r=bs*Math.pow(Math.abs(Math.sin(u)),sh);
+    r*=(1+0.23*Math.cos(v*(2.6-L*0.2)+L*0.5));
+    const curl=1+L*0.04;
+    const sp=0.13*Math.sin(v*(2.8-L*0.3))*(4.0-L*0.55)*0.18;
+    return {
+      x:r*Math.sin(u)*Math.cos(v)*curl+sp*Math.sin(v*1.5),
+      y:r*Math.cos(u)*(1.0-L*0.035)+L*0.45*scale,
+      z:r*Math.sin(u)*Math.sin(v)*curl+sp*Math.cos(v*1.5)
+    };
+  }
+  const maxR=BS[0]*scale*1.25;
+  const maxR2=maxR*maxR;
+  // 7层粒子分配
+  const ranges=[
+    [0,13000,0],[13000,23000,1],[23000,31000,2],[31000,38000,3],
+    [38000,44000,4],[44000,50500,5],[50500,56000,6]
+  ];
+
+  for(const[s,e,L]of ranges){
+    for(let i=s;i<e;i++){
+      const uBias=L>=5?0.68:0.48;
+      const u=Math.acos(1-2*Math.pow(Math.random(),uBias));
+      const v=Math.random()*Math.PI*2;
+      const p=petal(L,u,v);
+      const sc=0.03+L*0.012+Math.random()*0.04;
+      const px=p.x*(1+(Math.random()-.5)*sc);
+      const py=p.y*(1+(Math.random()-.5)*sc);
+      const pz=p.z*(1+(Math.random()-.5)*sc);
+      pos[i*3]=px;pos[i*3+1]=py;pos[i*3+2]=pz;
+      phase[i]=Math.random()*Math.PI*2;
+
+      const t=Math.min((px*px+py*py+pz*pz)/maxR2,1);
+
+      // ======== 黑巴克配色（按半径分层）========
+      if(t < 0.15){
+        // 花心：近乎黑红的酒红
+        col[i*3]=0.20+Math.random()*0.10;
+        col[i*3+1]=0.025+Math.random()*0.04;
+        col[i*3+2]=0.035+Math.random()*0.04;
+      }
+      else if(t < 0.32){
+        // 内层：暗绯红
+        const lt=(t-0.15)/0.17;
+        col[i*3]=0.34+lt*0.20+Math.random()*0.05;
+        col[i*3+1]=0.05+lt*0.04+Math.random()*0.03;
+        col[i*3+2]=0.06+lt*0.03+Math.random()*0.03;
+      }
+      else if(t < 0.54){
+        // 中层：丝绒红（核心视觉）
+        const lt=(t-0.32)/0.22;
+        col[i*3]=0.56+lt*0.20+Math.random()*0.05;
+        col[i*3+1]=0.08+lt*0.05+Math.random()*0.03;
+        col[i*3+2]=0.09+lt*0.04+Math.random()*0.03;
+      }
+      else if(t < 0.76){
+        // 外层：亮深红
+        const lt=(t-0.54)/0.22;
+        col[i*3]=0.78+lt*0.12+Math.random()*0.04;
+        col[i*3+1]=0.12+lt*0.04+Math.random()*0.03;
+        col[i*3+2]=0.13+lt*0.03+Math.random()*0.03;
+      }
+      else {
+        // 边缘高光
+        const lt=(t-0.76)/0.24;
+        col[i*3]=0.92-lt*0.05+Math.random()*0.03;
+        col[i*3+1]=0.15-lt*0.02+Math.random()*0.03;
+        col[i*3+2]=0.16-lt*0.01+Math.random()*0.03;
+      }
+    }
+  }
+
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  geo.setAttribute('phase',new THREE.BufferAttribute(phase,1));
+  return{geo,origPos:new Float32Array(pos)};
+}
+
+// ============================================================
+//  组装：单朵玫瑰 + 线框立方体
+// ============================================================
+const {geo,origPos} = makeBlackBaccaraRose(2.4);
+const roseMesh = new THREE.Points(geo, roseMat);
+scene.add(roseMesh);
+
+// 白色线框立方体包裹
+const cubeGeo=new THREE.BoxGeometry(20,20,20);
+const cubeEdges=new THREE.EdgesGeometry(cubeGeo);
+const cubeMat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.16});
+const wireCube=new THREE.LineSegments(cubeEdges,cubeMat);
+scene.add(wireCube);
+
+// ============================================================
+//  Bloom
+// ============================================================
+const comp=new EffectComposer(renderer);
+comp.addPass(new RenderPass(scene,camera));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(panel.clientWidth,panel.clientHeight),0.6,0.26,0.0));
+
+// ============================================================
+//  事件
+// ============================================================
+addEventListener('resize',()=>{
+  const w=panel.clientWidth,h=panel.clientHeight;
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h);comp.setSize(w,h);
+});
+document.getElementById('fsBtn').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+
+// ============================================================
+//  动画：单向旋转 + 微扰动 + 粒子跳动
+// ============================================================
+let fc=0,lft=performance.now();
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  roseMat.uniforms.uTime.value=t;
+
+  // 玫瑰 + 立方同步单向旋转
+  roseMesh.rotation.y += 0.003;
+  roseMesh.rotation.x += 0.0006;
+  wireCube.rotation.y = roseMesh.rotation.y;
+  wireCube.rotation.x = roseMesh.rotation.x;
+
+  // 粒子流体扰动
+  const tt=t*0.32;
+  const pa=geo.attributes.position.array;
+  for(let i=0;i<pa.length;i+=3){
+    const ox=origPos[i],oy=origPos[i+1],oz=origPos[i+2];
+    const n1=Math.sin(tt*.65+ox*.14+oy*.10)*.028;
+    const n2=Math.cos(tt*.42+oz*.12)*.022;
+    const n3=Math.sin(tt*1.05+ox*.05+oz*.08)*.018;
+    pa[i]=ox+n1+n3*.45;
+    pa[i+1]=oy+n2+Math.sin(tt*.28+ox*.035)*.02;
+    pa[i+2]=oz+n1*.22+n3*.35;
+  }
+  geo.attributes.position.needsUpdate=true;
+
+  comp.render();
+
+  fc++;const now=performance.now();if(now-lft>=1000){fpsEl.textContent=fc+' FPS';fc=0;lft=now;}
+}
+animate();
+console.log('%c✓ Black Baccara Single Bloom v11 — 7 layers + pulsing particles', 'color:#cc2233;font-weight:bold');
+</script>
+</body>
+</html>
